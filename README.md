@@ -35,6 +35,14 @@ docker compose up -d --build
 Stránka poběží na `http://localhost:8080`. Zastavení: `docker compose down`.
 Docker se hodí hlavně pro provoz na serveru nebo ve vnitřní síti.
 
+## Zdroj dat a licence
+
+- **Data:** Mezinárodní statistická klasifikace nemocí a přidružených zdravotních problémů (MKN-10),
+  autor [Ústav zdravotnických informací a statistiky ČR (ÚZIS ČR)](https://www.uzis.cz/),
+  stav k 1. 1. 2026. Data jsou převedena do formátu pro tuto aplikaci.
+  Licence: [Creative Commons Uveďte původ 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.cs).
+- **Kód aplikace:** licence MIT, viz soubor [LICENSE](LICENSE).
+
 ## Poznámka pro vývoj
 
 Po změně stránky zvyš číslo verze `CACHE` v souboru `sw.js` (např. `mkn10-v2` → `mkn10-v3`),
