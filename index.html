@@ -2,6 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MKN-10 · Vyhledávač diagnóz</title>
 <meta name="description" content="Vyhledávání v Mezinárodní statistické klasifikaci nemocí (MKN-10) podle kódu nebo názvu, s přehledem kapitoly, bloku a nadřazené skupiny.">
@@ -186,10 +187,19 @@ button.favmain:hover{border-color:var(--c)}
   .detail,.detail.open{display:block;position:sticky;inset:auto;top:16px;z-index:auto;overflow:auto;max-height:calc(100vh - 32px);padding:0;background:transparent}
   .closeBtn{display:none}
 }
+/* Užší okno: čtyři tlačítka se nevejdou vedle nápisu, dostanou vlastní řádek pod ním */
+@media (max-width:999px){
+  .head{flex-direction:column;align-items:stretch}
+  .head-actions{justify-content:flex-start}
+}
 @media (max-width:520px){
   h1{font-size:1.3rem} h1 span{display:block;font-size:.95rem}
   .logo{width:40px;height:40px}
   .row{grid-template-columns:4.6rem minmax(0,1fr)}
+  /* Telefon: tlačítka v mřížce 2×2, dost vysoká na trefení prstem */
+  .head-actions{display:grid;grid-template-columns:1fr 1fr}
+  .head-actions .ghost{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:.4rem .5rem}
+  #q::placeholder{font-size:.95rem}
 }
 
 footer{border-top:1px solid var(--line);background:var(--paper);color:var(--muted);font-size:.84rem;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}
@@ -455,7 +465,8 @@ function buildModel(codes, meta){
 const PHRASES = (function(){
   const src = `
   zapal, zapalu, zapaleni = zanet
-  rakovina, nador, nadory, tumor = novotvar
+  rakovina = zhoubn; karcinom
+  nador, nadory, tumor = novotvar
   cukrovka, uplavice cukrova = diabet
   tlak = tlak; hypertenz
   mrtvice, cmp, iktus = cevni mozkov; mozkovy infarkt
@@ -680,8 +691,8 @@ const PHRASES = (function(){
   vzteklina = vzteklin
   leukemie = leukemi
   melanom = melanom
-  rakovina prsu = novotvar prsu
-  rakovina strev = novotvar tlusteho strev
+  rakovina prsu = zhoubn prsu
+  rakovina strev = zhoubn tlusteho strev
   `;
   const out = {};
   for(const line of src.split('\n')){
@@ -695,7 +706,8 @@ const PHRASES = (function(){
 const MAX_PHRASE = 5; /* nejdelší fráze ve slovníku, počet slov */
 
 /* Výplňová slova, která v dotazu nemusí sedět */
-const STOP = new Set(('a i o u v s z k ve ze ke se si mi me mne mu je jsem jsi ma mam mas na po do od za pri pro pod nad bez '
+/* POZOR: „bez“, „nad“, „pod“, „po“, „pri“ sem nepatří, mění význam diagnózy */
+const STOP = new Set(('a i o u v s z k ve ze ke se si mi me mne mu je jsem jsi ma mam mas na do od za pro '
   +'kdyz ze ale nebo to ten ta mne moc hodne trochu nejak porad').split(' '));
 
 /* Běžné diagnózy: při hledání podle názvu jdou ve výsledcích dopředu */
@@ -874,13 +886,19 @@ function wordAlts(w){
 /* Jednotný pravopis pro porovnání: ph→f, th→t, c→k (ne v „ch“), z→s */
 function fold(s){ return s.replace(/ph/g,'f').replace(/th/g,'t').replace(/c(?!h)/g,'k').replace(/z/g,'s'); }
 
+/* Krátká významová slova: v názvu musí stát jako celé slovo */
+const WHOLE = new Set(['bez','nad','pod','po','pri']);
+
 function stem(w){ return w.length>=5 ? w.slice(0,-1) : w; } /* hrubé zkrácení koncovky: plíce → plic */
 
 /* Rozbor dotazu: seznam výrazů (musí sedět všechny) → možnosti (stačí jedna) → kmeny (všechny) */
 function parseQuery(qn){
   const words = qn.split(/[\s,;]+/).filter(Boolean);
   const terms = [];
+  let neg = false; /* předchozí slovo bylo „bez“ */
   for(let i=0;i<words.length;){
+    if(words[i]==='bez' && words.slice(i+1).some(w=>!STOP.has(w))){ neg = true; i++; continue; }
+    if(WHOLE.has(words[i])){ const t = [[words[i]]]; t.whole = true; terms.push(t); i++; continue; }
     let len = Math.min(MAX_PHRASE, words.length-i), alts = null;
     for(;len>0;len--){
       const key = words.slice(i,i+len).join(' ');
@@ -894,18 +912,44 @@ function parseQuery(qn){
     const t = literal.length ? [literal] : [];
     for(const a of alts||[]) t.push(a.split(' '));
     if(!alts) t.push(...wordAlts(own[0]));
+    if(neg){ t.neg = true; neg = false; }
     terms.push(t);
   }
   /* dotaz jen z výplňových slov: hledá se doslova */
   return terms.length ? terms : words.map(w=>[[stem(w)]]);
 }
 
+/* Kde v názvu kmen je; -1 = není. „zhoubn“ musí začínat slovo, jinak by se našlo i v „nezhoubn“. */
+const ABBR = new Set(['im','aim','als','cmp','dna','tbc','hiv','ocd','copd']);
+function stemIndex(nn, k){
+  let i = nn.indexOf(k);
+  /* krátká zkratka musí stát jako celé slovo, jinak by se „im“ našlo v tisících názvů */
+  if(ABBR.has(k)){
+    while(i>=0 && (/[a-z]/.test(nn[i-1]||'') || /[a-z]/.test(nn[i+k.length]||''))) i = nn.indexOf(k,i+1);
+    return i;
+  }
+  if(/^[zs]houbn/.test(k)) while(i>0 && /[a-z]/.test(nn[i-1])) i = nn.indexOf(k,i+1);
+  return i;
+}
+
+/* Části názvu, na které se vztahuje „bez“ (do pomlčky, středníku nebo do „s“/„se“) */
+function withoutClauses(nn){
+  const out = [], re = /(^|[^a-z])bez /g;
+  for(let m; (m = re.exec(nn)); ) out.push(nn.slice(m.index+m[0].length).split(/[–;]| se? /)[0]);
+  return out;
+}
+
 /* Skóre jednoho výrazu v názvu; -1 = nesedí */
 function termScore(nn, alts){
+  if(alts.whole) return new RegExp('(^|[^a-z])'+alts[0][0]+'([^a-z]|$)').test(nn) ? 4 : -1;
+  if(alts.neg){
+    const clauses = withoutClauses(nn);
+    return alts.some(stems=>clauses.some(c=>stems.every(k=>stemIndex(c,k)>=0))) ? 8 : -1;
+  }
   for(let a=0;a<alts.length;a++){
     const stems = alts[a];
-    if(stems.every(k=>nn.includes(k))){
-      const i = nn.indexOf(stems[0]);
+    if(stems.every(k=>stemIndex(nn,k)>=0)){
+      const i = stemIndex(nn, stems[0]);
       /* dřív uvedená možnost je ta pravděpodobnější, pozdější dostane o bod méně */
       return ((i===0 || nn[i-1]===' ') ? 8 : 4) - Math.min(a,4);
     }
@@ -940,19 +984,21 @@ function vocabOf(model){
 }
 
 function fixTypos(model, qn){
-  let changed = false;
+  let changed = false, neg = false;
   const terms = [];
+  const add = t=>{ if(neg){ t = t.slice(); t.neg = true; neg = false; } terms.push(t); };
   for(const w of qn.split(/[\s,;]+/).filter(Boolean)){
+    if(w==='bez'){ neg = true; continue; }
     const own = parseQuery(w);
     if(w.length>=5 && !STOP.has(w) && !model.list.some(it=>termScore(it.nn,own[0])>=0)){
       const near = vocabOf(model).filter(x=>withinOneEdit(w,x)).slice(0,6);
       if(near.length){
         changed = true;
-        terms.push([].concat(...near.map(x=>parseQuery(x)[0])));
+        add([].concat(...near.map(x=>parseQuery(x)[0])));
         continue;
       }
     }
-    if(!STOP.has(w)) terms.push(own[0]);
+    if(!STOP.has(w)) add(own[0]);
   }
   return changed ? terms : null;
 }
@@ -1002,7 +1048,7 @@ function search(model, q, opt){
     }
     /* Nic přesného: zkusit totéž s jednotným pravopisem (stenosa = stenóza); to je pořád přesná shoda */
     if(!list.length && !out.groups.length && mode!=='code' && !codeLike){
-      const folded = terms.map(t=>t.map(stems=>stems.map(fold)));
+      const folded = terms.map(t=>Object.assign(t.map(stems=>stems.map(fold)),{neg:t.neg,whole:t.whole}));
       for(const it of model.list){
         if(!inChap(it)) continue;
         if(it.nf===undefined) it.nf = fold(it.nn);
@@ -1025,6 +1071,8 @@ function search(model, q, opt){
       if(!list.length && terms.length>1){
         for(const it of model.list){
           if(!inChap(it)) continue;
+          /* „bez“, „nad“ a „pod“ musí sedět i u odhadu, jinak by se nabídl opak */
+          if(terms.some(t=>(t.neg || (t.whole && /^(nad|pod)$/.test(t[0][0]))) && termScore(it.nn,t)<0)) continue;
           let n=0, bonus=0, strong=false;
           for(const t of terms){
             const b = termScore(it.nn,t);
@@ -1091,23 +1139,25 @@ const fmt=n=>n.toLocaleString('cs-CZ');
 const MARK_TXT={'†':'Kód s křížkem (†): označuje příčinu nemoci a musí se vykázat spolu s kódem s hvězdičkou, který popisuje projev.','*':'Kód s hvězdičkou (*): označuje projev nemoci a nelze jej použít samostatně, vždy s kódem s křížkem (†).'};
 
 /* --- hash <-> stav --- */
+/* Hledaný text se do adresy nezapisuje (zůstal by v historii prohlížeče), drží se v history.state */
 function hashOf(){
   const p=new URLSearchParams();
-  if(S.q) p.set('q',S.q);
   if(S.mode!=='all') p.set('m',S.mode);
   if(S.chap) p.set('c',S.chap);
   if(S.tab==='browse') p.set('b',S.node);
   if(S.detail) p.set('k',S.detail);
   return p.toString();
 }
+function urlOf(){ const x=hashOf(); return x?'#'+x:location.pathname+location.search; }
 function sync(push){
-  const hs='#'+hashOf();
-  if(hs===location.hash || (hs==='#' && !location.hash)) return;
-  try{ (push?history.pushState:history.replaceState).call(history,{det:!!S.detail},'',hs); }catch(e){}
+  const hs=hashOf(), st=history.state;
+  if(hs===location.hash.slice(1) && ((st&&st.q)||'')===S.q) return;
+  try{ (push?history.pushState:history.replaceState).call(history,{det:!!S.detail,q:S.q},'',urlOf()); }catch(e){}
 }
 function readHash(){
   const p=new URLSearchParams(location.hash.slice(1));
-  S.q=p.get('q')||''; S.mode=['code','name'].includes(p.get('m'))?p.get('m'):'all';
+  const st=history.state;
+  S.q=(st&&typeof st.q==='string')?st.q:(p.get('q')||''); S.mode=['code','name'].includes(p.get('m'))?p.get('m'):'all';
   S.chap=M.chById.has(p.get('c')||'')?p.get('c'):'';
   const b=p.get('b'); S.tab=b?'browse':'search'; S.node=b||'root';
   const k=p.get('k'); S.detail=(k&&M.items.has(k)&&!M.items.get(k).placeholder)?k:null;
@@ -1127,7 +1177,7 @@ function addHist(k){ try{ const a=[k].concat(getHist().filter(x=>x!==k)).slice(0
 /* --- Moje diagnózy (vlastní seznam nejčastěji používaných kódů) ---
    Ukládají se jen kódy; názvy se dohledávají z aktuálního číselníku. */
 const KEY_FAV='mkn10.fav';
-let favCache=null, favOpen=false, favXfer=false, favConfirm=false;
+let favCache=null, favOpen=false, favXfer=false;
 function getFav(){
   if(favCache===null){
     try{ const a=JSON.parse(localStorage.getItem(KEY_FAV)||'[]'); favCache=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; }
@@ -1148,10 +1198,29 @@ function favChanged(){
   renderDetail(); d.scrollTop=st;
   renderFavCount(); if(favOpen) renderFav();
 }
+/* Potvrzovací dialog před každým mazáním; vrací Promise s true, jen když uživatel potvrdí */
+function askConfirm(message, okLabel){
+  return new Promise(resolve=>{
+    const d=h('dialog',{role:'alertdialog','aria-label':message},
+      h('p',{style:'margin:0 0 1rem'},message),
+      h('div',{class:'actions'},
+        h('button',{type:'button',class:'btn',autofocus:true,onclick:()=>d.close()},'Zrušit'),
+        h('button',{type:'button',class:'btn danger',onclick:()=>{ resolve(true); d.close(); }},okLabel)));
+    /* zavření jakkoli jinak (Zrušit, Esc) znamená ne */
+    d.addEventListener('close',()=>{ d.remove(); resolve(false); });
+    document.body.append(d);
+    d.showModal();
+  });
+}
+async function removeFav(k){
+  if(!await askConfirm('Odebrat kód '+k+' z mých diagnóz?','Odebrat')) return;
+  setFav(getFav().filter(x=>x!==k)); toast('Kód '+k+' odebrán z mých diagnóz');
+  favChanged();
+}
 function toggleFav(k){
   const a=getFav();
-  if(a.includes(k)){ setFav(a.filter(x=>x!==k)); toast('Kód '+k+' odebrán z mých diagnóz'); }
-  else { setFav([k].concat(a)); toast('Kód '+k+' přidán do mých diagnóz'); }
+  if(a.includes(k)){ removeFav(k); return; }
+  setFav([k].concat(a)); toast('Kód '+k+' přidán do mých diagnóz');
   favChanged();
 }
 function moveFav(i,d){
@@ -1169,7 +1238,7 @@ function renderFavCount(){
   const n=getFav().length, c=$('#favCount');
   c.textContent=String(n); c.hidden=!n;
 }
-function openFav(){ favOpen=true; favXfer=false; favConfirm=false; renderFav(); $('#favPanel').hidden=false; $('#btnFav').setAttribute('aria-expanded','true'); }
+function openFav(){ favOpen=true; favXfer=false; renderFav(); $('#favPanel').hidden=false; $('#btnFav').setAttribute('aria-expanded','true'); }
 function closeFav(focus){ favOpen=false; $('#favPanel').hidden=true; $('#btnFav').setAttribute('aria-expanded','false'); if(focus) $('#btnFav').focus(); }
 /* Z textu (řádky ve tvaru „E11.9 – název“ nebo jen kód) vybere platné kódy z aktuálního číselníku */
 function parseFavText(text){
@@ -1214,15 +1283,15 @@ function renderFav(){
           h('button',{type:'button','aria-label':'Zkopírovat kód '+k,title:'Zkopírovat kód',onclick:()=>copy(k,'Kód '+k+' zkopírován')},'⧉'),
           h('button',{type:'button','aria-label':'Posunout nahoru: '+k,title:'Nahoru',disabled:i===0||null,onclick:()=>moveFav(i,-1)},'↑'),
           h('button',{type:'button','aria-label':'Posunout dolů: '+k,title:'Dolů',disabled:i===a.length-1||null,onclick:()=>moveFav(i,1)},'↓'),
-          h('button',{type:'button','aria-label':'Odebrat '+k,title:'Odebrat',onclick:()=>{ setFav(a.filter(x=>x!==k)); favChanged(); }},'×')));
+          h('button',{type:'button','aria-label':'Odebrat '+k,title:'Odebrat',onclick:()=>removeFav(k)},'×')));
     })));
   }
   const tools=h('div',{class:'actions favfoot'},
     h('button',{type:'button',class:'btn',onclick:()=>{ favXfer=!favXfer; renderFav(); }},favXfer?'Skrýt přenos':'Záloha a přenos'));
-  if(a.length) tools.append(h('button',{type:'button',class:'btn'+(favConfirm?' danger':''),onclick:()=>{
-    if(!favConfirm){ favConfirm=true; renderFav(); return; }
-    favConfirm=false; setFav([]); favChanged();
-  }},favConfirm?'Opravdu smazat vše?':'Smazat vše'));
+  if(a.length) tools.append(h('button',{type:'button',class:'btn',onclick:async()=>{
+    if(!await askConfirm('Smazat všechny moje diagnózy (počet: '+a.length+')? Tuto akci nelze vrátit.','Smazat vše')) return;
+    setFav([]); favChanged();
+  }},'Smazat vše'));
   box.append(tools);
   if(favXfer){
     const ta=h('textarea',{id:'favText',rows:'6',spellcheck:'false','aria-label':'Seznam kódů pro zálohu nebo import'});
@@ -1285,6 +1354,7 @@ function renderSearch(){
   const box=$('#panelSearch'); box.replaceChildren();
   if(!S.q.trim()){ renderHome(box); return; }
   const r=search(M,S.q,{mode:S.mode,chap:S.chap});
+  if(!M.meta.builtin) box.append(h('div',{class:'notice'},'Hledáte ve vlastním načteném číselníku, ne v datech ÚZIS.'));
   /* Odhad (překlep, částečná shoda) se nesmí tvářit jako přesný výsledek */
   if(r.approx) box.append(h('div',{class:'notice',role:'status'}, r.approx==='typo'
     ? 'Přesná shoda nenalezena. Možná jde o překlep, možná hledáte:'
@@ -1485,6 +1555,7 @@ $('#tabBrowse').addEventListener('click',()=>{ S.tab='browse'; sync(true); rende
 window.addEventListener('popstate',()=>{ readHash(); render(); });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape') return;
+  if(document.querySelector('dialog[role=alertdialog][open]')) return; /* Esc zavře jen potvrzovací dialog */
   if(favOpen){ closeFav(true); return; }
   if(S.detail && !document.querySelector('dialog[open]')) closeDetail();
 });
@@ -1495,7 +1566,7 @@ document.addEventListener('click',e=>{
   const t=e.target;
   /* Tlačítko, které se po klepnutí překreslilo (už není v dokumentu), bylo uvnitř menu nebo seznamu, ne mimo něj */
   if(t && t.isConnected===false) return;
-  if(t && t.closest && t.closest('#favPanel, #btnFav, .star, .btn.fav, .btn[aria-pressed]')) return;
+  if(t && t.closest && t.closest('#favPanel, #btnFav, .star, .btn.fav, .btn[aria-pressed], dialog[role=alertdialog]')) return;
   closeFav();
 });
 window.addEventListener('storage',e=>{ if(e.key===KEY_FAV){ favCache=null; shownDetail='__none__'; render(); if(favOpen) renderFav(); } });
@@ -1537,7 +1608,8 @@ $('#btnImport').addEventListener('click',async()=>{
     dataInfo();
   }catch(e){ status('Soubor se nepodařilo přečíst.','err'); }
 });
-$('#btnReset').addEventListener('click',()=>{
+$('#btnReset').addEventListener('click',async()=>{
+  if(!M.meta.builtin && !await askConfirm('Smazat načtený vlastní číselník a vrátit původní data ÚZIS? Vlastní soubor bude potřeba načíst znovu.','Smazat a vrátit')) return;
   try{ localStorage.removeItem(KEY_DATA); }catch(e){}
   setModel(loadData()); afterModelChange(); status('Vrácena původní data.','ok'); dataInfo();
 });
@@ -1553,6 +1625,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 /* --- start --- */
 fillChapters();
 readHash();
+/* Starší odkaz s #q=…: hledání provést, ale text z adresy hned odstranit */
+if(new URLSearchParams(location.hash.slice(1)).has('q')){
+  try{ history.replaceState({det:false,q:S.q},'',urlOf()); }catch(e){}
+}
 render();
 })();
 
