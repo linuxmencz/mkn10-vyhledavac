@@ -267,6 +267,10 @@ button.favmain:hover{border-color:var(--c)}
   .bottomnav .favcount{position:absolute;top:2px;left:calc(50% + 6px)}
   .bottomnav .favcount[hidden]{display:none}
 }
+/* Na telefonu se stažený soubor nedá použít (Soubory nespustí JavaScript) */
+@media (max-width:919px) and (pointer:coarse){
+  .head-actions #btnSave{display:none}
+}
 
 footer{border-top:1px solid var(--line);background:var(--paper);color:var(--muted);font-size:.84rem;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}
 footer p{margin:.2rem 0}
