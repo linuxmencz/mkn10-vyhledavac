@@ -6,8 +6,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MKN-10 · Vyhledávač diagnóz</title>
 <meta name="description" content="Vyhledávání v Mezinárodní statistické klasifikaci nemocí (MKN-10) podle kódu nebo názvu, s přehledem kapitoly, bloku a nadřazené skupiny.">
-<meta name="theme-color" content="#0f5c5a" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101517" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="themeColor" content="#0f5c5a">
+<script>
+/* Vzhled se nastavuje ještě před vykreslením, aby stránka neproblikla světle */
+/* @@THEME-START */
+function resolveTheme(stored, prefersDark){
+  return stored==='dark' || stored==='light' ? stored : (prefersDark ? 'dark' : 'light');
+}
+/* @@THEME-END */
+function applyTheme(){
+  var s=null; try{ s=localStorage.getItem('mkn10-theme'); }catch(e){}
+  var t=resolveTheme(s, matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeColor').content = t==='dark' ? '#4a2e27' : '#0f5c5a';
+  return t;
+}
+applyTheme();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -20,15 +35,28 @@
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  color-scheme:light dark;
+  color-scheme:light;
 }
-@media (prefers-color-scheme:dark){
-  :root{
-    --bg:#101517; --paper:#172025; --ink:#e6ece9; --muted:#9aa9ae; --line:#2b383d; --line2:#222e32;
-    --accent:#5fc4bb; --accent-ink:#06201e; --accent-soft:#183539; --hl:#5a4a12;
-    --warn-bg:#3a3014; --warn-ink:#ecd48f; --shadow:none; --ch-l:70%; --ch-bg-l:22%;
-  }
+/* Tmavý vzhled: hnědo-měděný */
+:root[data-theme="dark"]{
+  --bg:#261a16; --paper:#4a3630; --ink:#fbe9dd; --muted:#cdb0a0; --line:#8a5c45; --line2:#634437;
+  --accent:#f0b990; --accent-ink:#2a1a12; --accent-soft:#7b5240; --hl:#8a5a2b;
+  --warn-bg:#4d3a14; --warn-ink:#f2d995; --shadow:none; --ch-l:74%; --ch-bg-l:25%;
+  color-scheme:dark;
 }
+[data-theme="dark"] body{background:radial-gradient(120% 60% at 30% 0%,#3a2721 0%,var(--bg) 70%) var(--bg)}
+[data-theme="dark"] header.top{background:linear-gradient(115deg,#4a2e27 0%,#634037 28%,#9a6b58 45%,#634037 62%,#43291f 100%);border-top-color:transparent;border-bottom:2px solid #bd7e58}
+[data-theme="dark"] header.top .eyebrow,[data-theme="dark"] header.top h1 span{color:#e5c9b9}
+[data-theme="dark"] .logo{background:linear-gradient(145deg,#efc09e,#bd7e58)}
+[data-theme="dark"] .logo svg{stroke:#2a1a12}
+[data-theme="dark"] .logo svg circle{fill:#2a1a12}
+[data-theme="dark"] .seg button[aria-checked="true"],[data-theme="dark"] .btn.primary{background:linear-gradient(135deg,#efc09e,#bd7e58)}
+/* Barvy kapitol: na hnědém pozadí musí být sytější, jinak splývají */
+[data-theme="dark"] .row,[data-theme="dark"] .drill,[data-theme="dark"] .card,[data-theme="dark"] .favmain{--c:hsl(var(--h,25) 76% 74%);--cbg:hsl(var(--h,25) 53% 27%)}
+@media (max-width:919px){ [data-theme="dark"] .row{border-left:6px solid var(--c)} }
+[data-theme="dark"] .status.err{color:#ff9d94}
+[data-theme="dark"] .btn.danger{border-color:#ff9d94;color:#ff9d94}
+[data-theme="dark"] .star.on,[data-theme="dark"] .btn.fav{color:#f5c87e;border-color:#f5c87e}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);min-height:100vh;display:flex;flex-direction:column}
@@ -187,19 +215,57 @@ button.favmain:hover{border-color:var(--c)}
   .detail,.detail.open{display:block;position:sticky;inset:auto;top:16px;z-index:auto;overflow:auto;max-height:calc(100vh - 32px);padding:0;background:transparent}
   .closeBtn{display:none}
 }
-/* Užší okno: čtyři tlačítka se nevejdou vedle nápisu, dostanou vlastní řádek pod ním */
-@media (max-width:999px){
+#btnMenu,.bottomnav{display:none}
+@media (min-width:920px){
+  #btnTheme .themelabel{display:none}
+  #btnTheme{min-width:2.6rem}
+}
+/* Úzké okno počítače: tlačítka se nevejdou vedle nápisu, dostanou vlastní řádek pod ním */
+@media (min-width:920px) and (max-width:999px){
   .head{flex-direction:column;align-items:stretch}
   .head-actions{justify-content:flex-start}
 }
-@media (max-width:520px){
-  h1{font-size:1.3rem} h1 span{display:block;font-size:.95rem}
-  .logo{width:40px;height:40px}
-  .row{grid-template-columns:4.6rem minmax(0,1fr)}
-  /* Telefon: tlačítka v mřížce 2×2, dost vysoká na trefení prstem */
-  .head-actions{display:grid;grid-template-columns:1fr 1fr}
-  .head-actions .ghost{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:.4rem .5rem}
+/* Telefon a tablet: menu ≡ nahoře, hlavní navigace v liště dole */
+@media (max-width:919px){
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  header.top{border-top-width:0;padding-top:env(safe-area-inset-top)}
+  .head{padding-top:12px;padding-bottom:12px}
+  .eyebrow{display:none}
+  h1{font-size:1.45rem;font-family:var(--sans)}
+  h1 span{display:block;font-size:.9rem}
+  .logo{width:44px;height:44px}
+  #btnMenu{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;font-size:1.3rem;color:inherit}
+  .head-actions{display:none;position:absolute;z-index:46;top:calc(100% + 6px);right:12px;width:min(240px,calc(100vw - 24px));flex-direction:column;gap:6px;padding:8px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+  .head-actions.open{display:flex}
+  .head-actions .ghost{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;text-align:left}
+  .head-actions #btnFav{display:none}
+  main.layout{padding-top:14px}
+  #q{padding-top:14px;padding-bottom:14px}
   #q::placeholder{font-size:.95rem}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;border:0;border-radius:0;background:transparent;overflow:visible}
+  .seg button,.seg button+button{min-height:44px;border:1px solid var(--line);border-radius:11px;background:var(--paper);font-weight:600}
+  .filters select{flex-basis:100%;min-height:40px}
+  .tabs{border-bottom:0;margin-top:12px}
+  .tabs button{flex:1;min-height:44px;padding:.45rem .5rem;border:0;border-radius:11px;margin-bottom:0}
+  .tabs button[aria-selected="true"]{border:0;background:var(--accent-soft);color:var(--accent)}
+  .panel{padding-top:6px}
+  .sec{font-family:var(--sans)}
+  .chip{min-height:38px}
+  .row{grid-template-columns:4.9rem minmax(0,1fr);gap:2px 10px;padding:.65rem .7rem;border-left-width:1px;border-radius:13px}
+  .row .code{font-size:.98rem;background:var(--cbg);border-radius:9px;padding:.5rem .2rem;text-align:center;align-self:start;grid-row:span 2}
+  .row .roman{align-self:start;text-align:center;padding-top:.3rem;grid-row:span 2}
+  .row .rname{font-weight:600}
+  .row .trail{white-space:normal}
+  .star{min-width:44px;border-radius:13px}
+  .favpanel{position:fixed;top:auto;left:12px;right:12px;width:auto;bottom:calc(78px + env(safe-area-inset-bottom));max-height:calc(100dvh - 110px)}
+  .favtools button{min-width:2.2rem;min-height:2.2rem}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .bottomnav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:fixed;z-index:25;left:0;right:0;bottom:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+  [data-theme="dark"] .bottomnav{background:#33221d}
+  .bottomnav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-size:.78rem;font-weight:600}
+  .bottomnav button[aria-current="true"]{background:var(--accent-soft);color:var(--accent)}
+  .bottomnav .favcount{position:absolute;top:2px;left:calc(50% + 6px)}
+  .bottomnav .favcount[hidden]{display:none}
 }
 
 footer{border-top:1px solid var(--line);background:var(--paper);color:var(--muted);font-size:.84rem;padding:14px 0 calc(14px + env(safe-area-inset-bottom))}
@@ -234,8 +300,10 @@ dialog input[type=text],dialog input[type=file]{padding:.5rem .6rem;border:1px s
         <h1>MKN-10 <span>vyhledávač diagnóz</span></h1>
       </div>
     </div>
-    <div class="head-actions">
+    <button class="ghost" id="btnMenu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="headMenu">≡</button>
+    <div class="head-actions" id="headMenu">
       <button class="ghost favbtn" id="btnFav" type="button" aria-expanded="false" aria-controls="favPanel">★ Moje diagnózy <span id="favCount" class="favcount" hidden>0</span></button>
+      <button class="ghost" id="btnTheme" type="button"></button>
       <button class="ghost" id="btnData" type="button">Data</button>
       <button class="ghost" id="btnSave" type="button" title="Stáhnout stránku jako soubor pro použití offline">Stáhnout</button>
       <button class="ghost" id="btnInfo" type="button">O stránce</button>
@@ -304,6 +372,11 @@ dialog input[type=text],dialog input[type=file]{padding:.5rem .6rem;border:1px s
   <p class="hint"><strong>Upozornění:</strong> jde o slovník kódů, ne o diagnostický nástroj. Závazné je platné znění klasifikace publikované ÚZIS ČR (uzis.cz/mkn-10).</p>
   <div class="actions"><button type="button" class="btn primary" id="btnInstall" hidden>Přidat na plochu</button><button type="button" class="btn" id="btnCloseInfo">Zavřít</button></div>
 </dialog>
+<nav class="bottomnav" aria-label="Hlavní navigace">
+  <button type="button" id="navSearch"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Hledat</button>
+  <button type="button" id="navBrowse"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>Kapitoly</button>
+  <button type="button" id="navFav" aria-expanded="false" aria-controls="favPanel"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.5 1.2 6.4-5.7-3.1-5.7 3.1 1.2-6.4-4.7-4.5 6.4-.8z"/></svg>Moje diagnózy<span id="navFavCount" class="favcount" hidden></span></button>
+</nav>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><div class="wrap"><p>Stránka potřebuje zapnutý JavaScript.</p></div></noscript>
 
@@ -1237,9 +1310,19 @@ function starBtn(it){
 function renderFavCount(){
   const n=getFav().length, c=$('#favCount');
   c.textContent=String(n); c.hidden=!n;
+  const nc=$('#navFavCount'); nc.textContent=String(n); nc.hidden=!n;
 }
-function openFav(){ favOpen=true; favXfer=false; renderFav(); $('#favPanel').hidden=false; $('#btnFav').setAttribute('aria-expanded','true'); }
-function closeFav(focus){ favOpen=false; $('#favPanel').hidden=true; $('#btnFav').setAttribute('aria-expanded','false'); if(focus) $('#btnFav').focus(); }
+function openFav(){ favOpen=true; favXfer=false; renderFav(); $('#favPanel').hidden=false; setFavExpanded(); }
+function closeFav(focus){ favOpen=false; $('#favPanel').hidden=true; setFavExpanded(); if(focus) $(isMobile()?'#navFav':'#btnFav').focus(); }
+function setFavExpanded(){
+  $('#btnFav').setAttribute('aria-expanded',favOpen); $('#navFav').setAttribute('aria-expanded',favOpen);
+  renderNav();
+}
+/* Zvýraznění aktivní položky ve spodní liště */
+function renderNav(){
+  const cur=favOpen?'navFav':S.tab==='browse'?'navBrowse':'navSearch';
+  document.querySelectorAll('.bottomnav button').forEach(b=>b.setAttribute('aria-current',b.id===cur));
+}
 /* Z textu (řádky ve tvaru „E11.9 – název“ nebo jen kód) vybere platné kódy z aktuálního číselníku */
 function parseFavText(text){
   const ok=[]; let skipped=0;
@@ -1533,6 +1616,7 @@ function render(){
   if(shownDetail!==S.detail){ shownDetail=S.detail; renderDetail(); }
   renderFooter();
   renderFavCount();
+  renderNav();
 }
 
 /* --- ovládací prvky --- */
@@ -1566,9 +1650,19 @@ document.addEventListener('click',e=>{
   const t=e.target;
   /* Tlačítko, které se po klepnutí překreslilo (už není v dokumentu), bylo uvnitř menu nebo seznamu, ne mimo něj */
   if(t && t.isConnected===false) return;
-  if(t && t.closest && t.closest('#favPanel, #btnFav, .star, .btn.fav, .btn[aria-pressed], dialog[role=alertdialog]')) return;
+  if(t && t.closest && t.closest('#favPanel, #btnFav, #navFav, .star, .btn.fav, .btn[aria-pressed], dialog[role=alertdialog]')) return;
   closeFav();
 });
+/* Spodní lišta a menu ≡ (telefon) */
+function goTab(tab){ closeFav(); S.tab=tab; if(isMobile()) S.detail=null; sync(true); render(); window.scrollTo({top:0}); }
+$('#navSearch').addEventListener('click',()=>goTab('search'));
+$('#navBrowse').addEventListener('click',()=>goTab('browse'));
+$('#navFav').addEventListener('click',()=>{ if(favOpen) closeFav(); else openFav(); });
+function setMenu(open){ $('#headMenu').classList.toggle('open',open); $('#btnMenu').setAttribute('aria-expanded',open); }
+$('#btnMenu').addEventListener('click',()=>{ closeFav(); setMenu(!$('#headMenu').classList.contains('open')); });
+/* Výběr položky i klepnutí mimo menu ho zavře */
+document.addEventListener('click',e=>{ if(!e.target.closest || !e.target.closest('#btnMenu')) setMenu(false); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') setMenu(false); });
 window.addEventListener('storage',e=>{ if(e.key===KEY_FAV){ favCache=null; shownDetail='__none__'; render(); if(favOpen) renderFav(); } });
 matchMedia('(max-width: 919px)').addEventListener('change',()=>{ shownDetail='__none__'; render(); });
 
@@ -1613,6 +1707,21 @@ $('#btnReset').addEventListener('click',async()=>{
   try{ localStorage.removeItem(KEY_DATA); }catch(e){}
   setModel(loadData()); afterModelChange(); status('Vrácena původní data.','ok'); dataInfo();
 });
+
+/* --- přepínač vzhledu --- */
+function renderTheme(){
+  const dark=applyTheme()==='dark', b=$('#btnTheme');
+  b.replaceChildren(h('span',{'aria-hidden':'true'},dark?'☀':'☾'), h('span',{class:'themelabel'},dark?'Světlý vzhled':'Tmavý vzhled'));
+  b.title=dark?'Přepnout na světlý vzhled':'Přepnout na tmavý vzhled';
+  b.setAttribute('aria-label',b.title);
+}
+$('#btnTheme').addEventListener('click',()=>{
+  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  try{ localStorage.setItem('mkn10-theme',next); }catch(e){ toast('Volbu vzhledu se nepodařilo uložit'); return; }
+  renderTheme();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',renderTheme);
+renderTheme();
 
 /* --- PWA --- */
 let deferred=null;
