@@ -702,6 +702,178 @@ const STOP = new Set(('a i o u v s z k ve ze ke se si mi me mne mu je jsem jsi m
 const COMMON = new Set(('G81 G82 G83 I21 I10 I20 I48 I50 I64 J00 J03 J06 J11 J18 J20 J44 J45 E11 E10 E66 E78 K21 K29 K35 K80 N20 N30 N39 '
   +'M54 M16 M17 S06 S52 S72 S82 F32 F41 G40 G43 R07 R10 R42 R50 R51 A09 A69 B02 L20 H10 H66 D50').split(' '));
 
+/* Latinská a odborná slova → oficiální kmeny. Každé slovo dotazu se překládá zvlášť,
+   takže kombinace („fraktura humeru“) vzniknou samy.
+   Vlevo: „femur*“ = kořen a libovolná koncovka do 6 písmen (pády), bez hvězdičky jen přesný tvar.
+   Vpravo: možnosti oddělené středníkem, kmeny v jedné možnosti musí sedět všechny. */
+const WORDS = (function(){
+  const src = `
+  femur*, femor* = stehenn
+  klavikul*, clavicul* = klicni
+  skapul*, scapul* = lopatk
+  karpus, carpus, karpal*, carpal* = zapest; karp
+  genu, genikul* = kolen
+  koxa, coxa, koxal*, coxal* = kycel; kycl
+  humer* = pazni; humer
+  kubit*, cubit* = loket; lokt
+  radius, radia, radii, radial* = vretenni; radial
+  ulna, ulny, ulnae, ulnar* = loketni; ulnar
+  tibi* = holenni; berce; tibi
+  fibul* = lytkov; fibul
+  peronea* = lytkov; peronea
+  maleol*, malleol* = kotnik
+  talokrural* = hlezen; kotnik
+  rachis, spinal* = pater; spinal; michy
+  vertebr* = obratl; vertebr
+  kosta, costa, kostal*, costal* = zebr; kostal
+  stern* = hrudni kost; stern
+  pelvis, pelvick*, pelvin* = panev; panv
+  kranium, cranium, kranial*, cranial* = lebk; lebec; kranial
+  mandibul* = dolni celist; mandibul
+  maxil* = horni celist; maxil
+  hepar, hepatal*, hepatis = jater; jatr
+  cholecyst* = zlucnik; cholecyst
+  pulmo, pulmonal* = plic; pulmonal
+  gaster, gastrick*, ventricul* = zalud; ventricul
+  intestin* = strev
+  kolon, colon, koli = tracnik; tlusteho strev
+  kolorektal* = tracnik; tlusteho strev; konecnik
+  appendix, apendix, appendic*, apendic* = apendi; cervovit
+  pankrea*, pancrea* = slinivk; pankrea
+  lien, lienal*, splen* = slezin; splen
+  oesophag*, esophag*, ezofag*, esofag* = jicn; ezofag
+  larynx, laryng* = hrtan; laryng
+  trachea, trachey, tracheje, tracheal* = prudusnic; trache
+  tyreoid*, thyroid*, thyreoid* = stitne zlaz; tyreo
+  cerebr* = mozk; mozec; cerebr
+  encefalon, encephalon = mozk
+  oculus, okular* = ocni
+  auris, aurikular* = usni; stredniho ucha; zevniho ucha; vnitrniho ucha
+  nasus, nazal*, nasal* = nosu; nosni
+  cervix, cervikal*, cervical* = krk; krcn; hrdla delozni; cervik
+  nucha, nuchal* = krku
+  arteria, arterie, arterii, arterial* = tepn; arteri
+  vena, veny, vene, venu, venozn* = zil; venozn
+  nervus, nervov* = nerv
+  muscul*, muskul* = sval
+  tendo, tendin* = slach; tendin
+  ligament* = vaz
+  cutis, kutann*, cutann* = kuze; kozni
+  sanguis = krev; krve
+  lymfatick*, lymphatic* = mizni; lymf
+
+  fraktur*, fractur*, fracture = zlomenin; fractur
+  luxac*, luxatio, dislocation = vymknut; luxac
+  subluxac*, subluxatio = subluxac; vymknut
+  distorz*, distors*, sprain = podvrtnut
+  kontuz*, contus* = zhmozd; kontuz
+  distenz*, distens*, strain = natazen; natrzen
+  ruptur*, rupture = ruptur; roztrzen; poranen; natrzen
+  lacerac*, lacerat*, lacerum = trzn; lacerac; otevrena ran
+  scissum = otevrena ran
+  exkoriac*, excoriat*, abraz*, abras* = povrchni poranen; abraz
+  combustio, kombusti*, burn = popalen
+  congelatio, kongelac*, frostbite = omrzlin
+  komoc*, commoti*, concussion = otres
+  kompres*, compress* = stlacen; kompres
+  inflamac*, inflammat* = zanet
+  supurac*, suppurat*, purulent* = hnisav
+  abscess* = absces
+  flegmon*, phlegmon*, cellulitis = flegmon
+  sepsis, septikemi* = sepse; septik
+  bacteremia, bakteriemi* = bakteriemi; sepse
+  ulkus, ulcus, ulcer* = vred; ulcer
+  hemoragi*, haemorrhag*, bleeding = krvacen; hemoragi
+  hematom*, haematom* = hematom; zhmozd
+  sufuz*, ekchymoz* = ekchymoz; krvacen
+  edem, edemu, oedema, swelling = edem; otok
+  ischaemi*, ischemia = ischem
+  nekroz*, necros* = nekroz
+  gangren* = gangren
+  trombus, thrombus, tromboz*, thrombos* = tromb
+  embolus, embolia, embolism = emboli
+  stenos*, strikt*, strict* = stenoz; striktur; zuzen
+  okluz*, occlus*, obturac* = uzaver; okluz; obstrukc
+  atrezi* = atrezi
+  dilatac*, dilatat* = dilatac; rozsiren
+  ektazi* = ektazi; rozsiren
+  aneuryzma*, aneurysm* = aneuryzm; vydut
+  tumor*, neoplaz*, neoplas* = novotvar; nador
+  malignit*, malign*, cancer = zhoubn; malign
+  karcinom, karcinomu, carcinom* = zhoubny novotvar; karcinom
+  sarkom*, sarcom* = sarkom; zhoubny novotvar
+  benign* = nezhoubn; benign
+  hypertrofi* = hypertrofi; zvetsen
+  hyperplazi* = hyperplazi
+  atrofi*, atrophi*, atrophy = atrofi
+  hypoplazi* = hypoplazi
+  fibros* = fibroz
+  scleros* = skleroz
+  diverticul*, divertikl*, divertikul* = divertik
+  polypus = polyp
+  exostoz* = exostoz
+  osteofyt* = osteofyt
+  insuficienc*, insufficient*, failure = selhani; insuficienc; nedostatecnost
+  konkrement*, concrement*, calculus = kamen; kamen
+  lithiasis, litiaz* = kamen; kameny; litiaz
+  malformac*, malformat* = vrozen; malformac
+  anomali* = anomali; vrozen
+  hernie, hernia, hernii = kyla; vyhrez
+  prolaps* = vyhrez; prolaps
+  torze, torzi, torsio = torze; zauzlen
+  volvulus = volvulus
+  adhez*, adhaes*, synechi*, srusty = adhez; srust
+  spasmus, spazmus, spasm*, spazm* = spazm; krec
+  konvulz* = krec
+  paresis, paralyz* = plegi; obrn
+  dolor, pain = bolest
+  algie = bolest; algi
+  `;
+  const out = {};
+  for(const line of src.split('\n')){
+    const p = line.split('=');
+    if(p.length !== 2) continue;
+    const alts = [...new Set(p[1].split(';').map(s=>s.trim()).filter(Boolean))];
+    for(const key of p[0].split(',')) out[key.trim()] = alts;
+  }
+  return out;
+})();
+const WORD_ROOTS = Object.keys(WORDS).filter(k=>k.endsWith('*')).map(k=>[k.slice(0,-1),k]);
+
+/* Složená slova: předpona (část těla) + přípona (co se s ní děje) */
+const COMPOUND_PREFIX = {
+  nefro:'ledvin', nephro:'ledvin', hepato:'jater', gastro:'zalud', cholecysto:'zluc', choledocho:'zluc',
+  spleno:'slezin', kardio:'srd', cardio:'srd', encefalo:'mozk', laryngo:'hrtan', tracheo:'prudusnic',
+  pankreato:'slinivk', entero:'strev', cysto:'mocov', uretero:'mocovod', sialo:'slinn'
+};
+const COMPOUND_SUFFIX = [
+  [/^(litiaz|lithias)/, 'kamen'], [/^megali/, 'zvetsen'], [/^(patie|patia)/, 'nemoc'],
+  [/^(ragie|rhagie)/, 'krvacen'], [/^(algie|dynie)/, 'bolest'], [/^skleroz/, 'skleroz'], [/^stenoz/, 'stenoz']
+];
+
+function has(o, k){ return Object.prototype.hasOwnProperty.call(o,k); }
+
+/* Překlady jednoho slova dotazu: seznam možností, každá je seznam kmenů */
+function wordAlts(w){
+  let alts = has(WORDS,w) ? WORDS[w] : null;
+  if(!alts){
+    let best = '';
+    for(const [root,key] of WORD_ROOTS){
+      if(root.length>best.length && w.startsWith(root) && w.length-root.length<=6){ best = root; alts = WORDS[key]; }
+    }
+  }
+  const out = (alts||[]).map(a=>a.split(' '));
+  for(const pre in COMPOUND_PREFIX){
+    if(!w.startsWith(pre)) continue;
+    const rest = w.slice(pre.length);
+    for(const [re,path] of COMPOUND_SUFFIX) if(re.test(rest)) out.push([path, COMPOUND_PREFIX[pre]]);
+  }
+  return out;
+}
+
+/* Jednotný pravopis pro porovnání: ph→f, th→t, c→k (ne v „ch“), z→s */
+function fold(s){ return s.replace(/ph/g,'f').replace(/th/g,'t').replace(/c(?!h)/g,'k').replace(/z/g,'s'); }
+
 function stem(w){ return w.length>=5 ? w.slice(0,-1) : w; } /* hrubé zkrácení koncovky: plíce → plic */
 
 /* Rozbor dotazu: seznam výrazů (musí sedět všechny) → možnosti (stačí jedna) → kmeny (všechny) */
@@ -721,6 +893,7 @@ function parseQuery(qn){
     const literal = own.filter(w=>!STOP.has(w)).map(stem);
     const t = literal.length ? [literal] : [];
     for(const a of alts||[]) t.push(a.split(' '));
+    if(!alts) t.push(...wordAlts(own[0]));
     terms.push(t);
   }
   /* dotaz jen z výplňových slov: hledá se doslova */
@@ -827,7 +1000,17 @@ function search(model, q, opt){
       for(const g of model.groups){ if(!g.pseudo && hits(g) && (!chap||g.chapter.id===chap)) out.groups.push({type:'bl',o:g}); }
       out.groups = out.groups.slice(0,8);
     }
-    /* Nic přesného: nejdřív zkusit opravit překlep, pak ukázat nejbližší shody */
+    /* Nic přesného: zkusit totéž s jednotným pravopisem (stenosa = stenóza); to je pořád přesná shoda */
+    if(!list.length && !out.groups.length && mode!=='code' && !codeLike){
+      const folded = terms.map(t=>t.map(stems=>stems.map(fold)));
+      for(const it of model.list){
+        if(!inChap(it)) continue;
+        if(it.nf===undefined) it.nf = fold(it.nn);
+        const b = folded.map(t=>termScore(it.nf,t));
+        if(b.every(x=>x>=0)) list.push({it,s:nameScore(it,b.reduce((x,y)=>x+y,0))});
+      }
+    }
+    /* Pořád nic: opravit překlep, pak ukázat nejbližší shody */
     if(!list.length && !out.groups.length && mode!=='code' && !codeLike){
       const fixed = fixTypos(model, qn);
       if(fixed && fixed.length){
